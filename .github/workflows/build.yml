@@ -16,6 +16,11 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
 
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.4'
+
     - name: Create Android Project Structure
       run: |
         mkdir -p app/src/main/java/com/autogamebot
@@ -28,8 +33,8 @@ jobs:
         buildscript {
             repositories { google(); mavenCentral() }
             dependencies {
-                classpath 'com.android.tools.build:gradle:8.1.1'
-                classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:1.8.20"
+                classpath 'com.android.tools.build:gradle:8.2.0'
+                classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.20"
             }
         }
         allprojects {
@@ -60,9 +65,7 @@ jobs:
         EOF
 
     - name: Build APK
-      run: |
-        gradle wrapper --gradle-version 8.2
-        ./gradlew assembleDebug
+      run: gradle assembleDebug
 
     - name: Upload APK
       uses: actions/upload-artifact@v4
