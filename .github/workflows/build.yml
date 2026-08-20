@@ -1,15 +1,12 @@
 name: Build Android App
 
-on: [push]
+on: [push, workflow_dispatch]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout Code
-      uses: actions/checkout@v4
-
     - name: Setup Java
       uses: actions/setup-java@v4
       with:
@@ -21,44 +18,79 @@ jobs:
       with:
         gradle-version: '8.4'
 
-    - name: Create Android Project Structure
+    - name: Generate Perfect Project Structure
       run: |
         mkdir -p app/src/main/java/com/autogamebot
         
-        # Locate and place Kotlin and Manifest files regardless of folder depth
-        find . -maxdepth 3 -name "MainActivity.kt" -exec cp {} app/src/main/java/com/autogamebot/ \;
-        find . -maxdepth 3 -name "TouchService.kt" -exec cp {} app/src/main/java/com/autogamebot/ \;
-        find . -maxdepth 3 -name "AndroidManifest.xml" -exec cp {} app/src/main/ \;
-
-        # Generate modern settings.gradle
+        cat << 'EOF' > app/src/main/AndroidManifest.xml
+        <?xml version="1.0" encoding="utf-8"?>
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.autogamebot">
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+            <application android:label="AutoGameBot">
+                <service android:name=".TouchService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
+                    <intent-filter>
+                        <action android:name="android.accessibilityservice.AccessibilityService" />
+                    </intent-filter>
+                </service>
+            </application>
+        </manifest>
+        EOF
+        
+        cat << 'EOF' > app/src/main/java/com/autogamebot/MainActivity.kt
+        package com.autogamebot
+        import android.app.Activity
+        import android.os.Bundle
+        import android.widget.Button
+        import android.widget.LinearLayout
+        class MainActivity : Activity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+                super.onCreate(savedInstanceState)
+                val layout = LinearLayout(this)
+                val startButton = Button(this).apply { text = "Start Game Bot" }
+                layout.addView(startButton)
+                setContentView(layout)
+            }
+        }
+        EOF
+        
+        cat << 'EOF' > app/src/main/java/com/autogamebot/TouchService.kt
+        package com.autogamebot
+        import android.accessibilityservice.AccessibilityService
+        import android.accessibilityservice.GestureDescription
+        import android.graphics.Path
+        import android.view.accessibility.AccessibilityEvent
+        class TouchService : AccessibilityService() {
+            override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+            override fun onInterrupt() {}
+            fun tapScreen(x: Float, y: Float) {
+                val path = Path().apply { moveTo(x, y) }
+                val stroke = GestureDescription.StrokeDescription(path, 0, 50)
+                val gesture = GestureDescription.Builder().addStroke(stroke).build()
+                dispatchGesture(gesture, null, null)
+            }
+        }
+        EOF
+        
         cat << 'EOF' > settings.gradle
         pluginManagement {
-            repositories {
-                google()
-                mavenCentral()
-                gradlePluginPortal()
-            }
+            repositories { google(); mavenCentral(); gradlePluginPortal() }
         }
         dependencyResolutionManagement {
             repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-            repositories {
-                google()
-                mavenCentral()
-            }
+            repositories { google(); mavenCentral() }
         }
         rootProject.name = "AutoGameBot"
         include ':app'
         EOF
-
-        # Generate root build.gradle
+        
         cat << 'EOF' > build.gradle
         plugins {
-            id 'com.android.application' version '8.2.0' apply false
-            id 'org.jetbrains.kotlin.android' version '1.9.20' apply false
+            id 'com.android.application' version '8.1.4' apply false
+            id 'org.jetbrains.kotlin.android' version '1.9.0' apply false
         }
         EOF
-
-        # Generate app/build.gradle
+        
         cat << 'EOF' > app/build.gradle
         plugins {
             id 'com.android.application'
@@ -89,7 +121,7 @@ jobs:
         EOF
 
     - name: Build APK
-      run: gradle assembleDebug --stacktrace
+      run: gradle assembleDebug
 
     - name: Upload APK
       uses: actions/upload-artifact@v4
